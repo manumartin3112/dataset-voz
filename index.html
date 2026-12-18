@@ -195,6 +195,16 @@
   </div>
 
   <p style="font:0.85rem/1.5 system-ui;margin-bottom:1rem">Lee cada frase completa. Cada toma admite entre 3 y 30 segundos. No añadas otras frases.</p>
+  <div class="tips">
+    <label for="studyLink">Participación en varios días</label>
+    <select id="studyLink"><option value="once">Solo esta sesión</option>
+      <option value="new">Recordarme en este navegador para otro día</option>
+      <option value="continue">Soy quien grabó antes en este navegador</option></select>
+    <p>En un dispositivo compartido elige solo esta sesión. Para enlazar días guardamos un identificador aleatorio en este navegador.</p>
+    <button class="btn" type="button" id="forgetLink">Olvidar identificador local</button>
+    <label for="scriptType">Frases del estudio</label>
+    <select id="scriptType" onchange="updatePhrases()"><option value="original">Originales con mi nombre</option><option value="neutral">Comunes sin decir mi nombre</option></select>
+  </div>
   <p class="section-label">Frases para grabar</p>
   <div class="progress-dots"><span id="pip0"></span><span id="pip1"></span><span id="pip2"></span><span id="pip3"></span></div>
 
@@ -248,7 +258,7 @@
 
 <div class="tips" style="margin-top:2rem" id="consent_block">
   <div class="tips-title">Privacidad y tratamiento de datos</div>
-  <p style="font:0.85rem/1.6 system-ui">Las grabaciones y los datos que facilites se utilizarán para evaluar un sistema de reconocimiento de voz. Los archivos incluirán tus datos en su nombre y se guardarán en almacenamiento privado durante dos años desde su recogida. Puedes solicitar su eliminación al organizador por el medio por el que recibiste el enlace, indicando tus datos y la referencia de sesión que aparece al terminar.</p>
+  <p style="font:0.85rem/1.6 system-ui">Las grabaciones y los datos que facilites se utilizarán para evaluar un sistema de reconocimiento de voz. Se registran también la frecuencia de muestreo y medidas de nivel y duración. Las muestras de menores se separan para revisión y quedan fuera de la evaluación automática. Los archivos incluirán tus datos en su nombre y se guardarán en almacenamiento privado durante dos años desde su recogida. Puedes solicitar su eliminación al organizador por el medio por el que recibiste el enlace, indicando tus datos y la referencia de sesión que aparece al terminar.</p>
   <label style="display:block;margin-top:12px;font:0.85rem/1.5 system-ui"><input type="checkbox" id="consent"> Acepto el almacenamiento y uso de mis grabaciones y datos para esta evaluación.</label>
 </div>
   <div class="submit-wrap">

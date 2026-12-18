@@ -1,0 +1,81 @@
+"""Recorrido local de Pages con Chromium, audio sintético y receptor simulado."""
+import json
+import math
+import os
+from email.parser import BytesParser
+from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+from pathlib import Path
+import shutil
+import struct
+import tempfile
+import threading
+import wave
+from playwright.sync_api import sync_playwright, expect
+
+
+def main():
+    with tempfile.TemporaryDirectory() as work:
+        root=Path(work)
+        for f in ("app.js","index.html","quality.mjs","recorder.js"):
+            shutil.copyfile(f,root/f)
+        (root/"config.js").write_text("window.COLLECTION_CONFIG={endpoint:'/simulate'};")
+        with wave.open(str(root/"mic.wav"),"wb") as out:
+            out.setparams((1,2,16000,0,"NONE","not compressed"))
+            out.writeframes(b"".join(struct.pack("<h",int(9000*math.sin(i*.17)*
+                (0.53+0.46*math.sin(i*.0019)))) for i in range(16000*32)))
+        received=[]
+        class Handler(SimpleHTTPRequestHandler):
+            def __init__(self,*args,**kwargs):
+                super().__init__(*args,directory=str(root),**kwargs)
+            def do_POST(self):
+                assert self.path=="/simulate"
+                data=self.rfile.read(int(self.headers["Content-Length"]))
+                msg=BytesParser().parsebytes(b"Content-Type: "+self.headers["Content-Type"].encode()+b"\r\n\r\n"+data)
+                meta, audio=msg.get_payload()
+                item=json.loads(meta.get_payload(decode=True))
+                assert audio.get_payload(decode=True).startswith(b"RIFF")
+                received.append(item)
+                self.send_response(201)
+                self.send_header("Content-Type","application/json")
+                self.end_headers()
+                self.wfile.write(json.dumps(dict(saved=True,id=item["id"],count=len(received),
+                    complete=len(received)==4)).encode())
+        with ThreadingHTTPServer(("127.0.0.1",0),Handler) as server, sync_playwright() as pw:
+            threading.Thread(target=server.serve_forever,daemon=True).start()
+            browser=pw.chromium.launch(channel=os.getenv("VOICEQR_BROWSER"),args=[
+                "--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream",
+                "--use-file-for-fake-audio-capture="+str(root/"mic.wav")])
+            try:
+                page=browser.new_page(viewport={"width":360,"height":780})
+                page.goto(f"http://127.0.0.1:{server.server_port}")
+                for name,val in [("nombre","Ficticia"),("apellido","Prueba"),("edad","17")]:
+                    page.fill("#f_"+name,val)
+                page.select_option("#f_sexo",index=1)
+                page.select_option("#f_nac","Otra")
+                page.select_option("#studyLink","new")
+                page.select_option("#scriptType","neutral")
+                expect(page.locator("#ph1")).to_have_text("participante del estudio")
+                assert page.locator("body").evaluate("(e)=>e.scrollWidth<=innerWidth")
+                for i in range(4):
+                    key=f"{i//2}_{i%2}"
+                    button=page.locator("#recbtn_"+key)
+                    button.click()
+                    expect(button).to_contain_text("Detener")
+                    page.wait_for_timeout(3800)
+                    button.click()
+                    expect(page.locator("#st_"+key)).to_have_text("Grabado")
+                page.check("#consent")
+                page.click("#btn_submit")
+                expect(page.locator("#msg")).to_contain_text("enviadas correctamente")
+                assert len(received)==4 and all(r["age"]==17 and r["script"]=="neutral" for r in received)
+                assert len({r["id"] for r in received})==4
+                assert len({r["session"] for r in received})==1
+                assert page.evaluate("previousStudy()")==received[0]["study_id"]
+                print("OK · 360 px, micrófono virtual, cuatro WAV, confirmación y vínculo")
+            finally:
+                browser.close()
+                server.shutdown()
+
+
+if __name__=="__main__":
+    main()

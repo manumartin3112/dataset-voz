@@ -1,0 +1,26 @@
+name: Validar recogida sin desplegar
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: python3 scripts/build_dashboard.py
+      - run: git diff --exit-code -- quality.mjs deployment/collect-voice/index.ts
+      - run: python3 -m unittest discover -s tests
+      - run: node --test tests/*.test.mjs
+      - run: npm install --prefix downloads/sql-test --no-save --ignore-scripts @electric-sql/pglite@0.3.14
+      - run: NODE_PATH="$PWD/downloads/sql-test/node_modules" node tests/migrations.cjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Simular cuatro tomas en Chromium sin Supabase
+        run: |
+          python -m pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+          python tests/browser_capture.py

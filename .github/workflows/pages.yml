@@ -21,10 +21,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - run: python3 scripts/build_dashboard.py
+      - run: git diff --exit-code -- quality.mjs deployment/collect-voice/index.ts
+      - run: python3 -m unittest discover -s tests
       - run: node --test tests/*.test.mjs
       - run: |
           mkdir site
-          cp index.html app.js recorder.js config.js .nojekyll site/
+          cp quality.mjs index.html app.js recorder.js config.js .nojekyll site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -1,5 +1,30 @@
 # Recogida pública de voces — GitHub Pages + Supabase
 
+## Protocolo 3 en pruebas locales · 18/12/2026
+
+La revisión de la rama `mejora/voz-multisesion-0.6.0` sigue sin desplegar. Mantiene el formulario con edad desde 1 año, los nombres descriptivos en Storage y en local, las frases originales por defecto, dos tomas de cada una, consentimiento y conservación de dos años. Se puede elegir una variante común sin pronunciar el nombre. Esto no anonimiza ni la ficha ni el WAV.
+
+El enlace sigue siendo público sin QR ni invitaciones. Se puede guardar un UUID de participante en el navegador para otra sesión u olvidarlo. Un dispositivo compartido o un cambio de navegador impide derivar la identidad con certeza. Cada sesión recibe su propio UUID. Se mide nivel, duración, actividad y saturación tanto en el cliente como en el receptor. La confirmación requiere cuatro posiciones distintas.
+
+### Orden para desplegar
+
+1. Ejecutar `python scripts/build_dashboard.py`. Verificar archivos generados, tests de Python y de Node. La validación no publica. `tests/migrations.cjs` prueba las tres migraciones en PostgreSQL en memoria con tablas de Storage simuladas.
+2. En un proyecto que ya tenga la versión pública 2 aplicar **solo** `supabase/migrations/202612160003_sessions.sql`. Ensayar antes de modificar el entorno real.
+3. Desplegar `deployment/collect-voice/index.ts` en la función existente. Conservar los orígenes permitidos y mantener los secretos de administración en servidor.
+4. Probar confirmación 1–4, interrupción y reintento antes de publicar Pages. Incluir `quality.mjs`. Un push a la rama de trabajo de voz no publica Pages. Verificar micrófono, descarga privada y un caso sintético de revisión.
+
+### Banco privado y bajas
+
+La próxima sincronización local utilizará el código de esta carpeta. No se ha modificado la programación. En `downloads/recogida` se conservan el manifiesto y los WAV. Las nuevas descargas de menores o sin edad van a `review/audio/`. Los WAV preexistentes no se mueven. En Storage se distinguen mediante metadatos y edad dentro del mismo bucket privado. El banco vuelve a comprobar la edad.
+
+- `python scripts/session_bank.py downloads/recogida` revisa la copia sin red. Genera `bank.json` con sesiones aptas, motivos de revisión y número de WAV fuera del manifiesto. Excluye menores, datos incompletos, hashes duplicados, consentimiento ausente, retiradas y plazo vencido.
+- Para relacionar sesiones crear dentro de esa carpeta privada un archivo `identities.json` de la forma `{"UUID-de-sesion":"P001","otro-UUID":"P001"}`. Asignar un código único por persona tras confirmar la identidad. El UUID del navegador solo orienta la revisión. Los casos sin confirmar solo se comparan dentro de su sesión.
+- Guardar en `withdrawn.json` una lista JSON de UUID de sesiones retiradas, incluidas todas las relacionadas. El descargador omite esas sesiones y la evaluación las excluye incluso sin sincronizar. `expired.json` enumera tomas fuera de plazo en la última descarga. Ninguna exclusión borra por sí sola el contenido existente.
+- Revisar `scripts/audit_sessions.sql` en el editor privado para localizar sesiones parciales, reservas pendientes, registros vencidos y objetos sin ficha. El reintento de la misma toma verifica el SHA del objeto.
+- En retiradas o caducidad, verificar los objetos por sesión, eliminarlos mediante Storage y después retirar sus registros. Revisar Windows, OneDrive, Mac, manifiestos, historiales, QR, informes, carpetas de revisión, papelera y respaldos. Confirmar la ausencia tras sincronizar. La carpeta de trabajo está bajo OneDrive. Revisar los accesos y la sincronización. No publicar WAV, datos privados, secretos ni ficheros de correspondencia.
+
+## Referencia anterior
+
 Cualquier persona con el enlace puede rellenar sus datos y enviar cuatro grabaciones. No se piden invitaciones ni códigos, no se generan QR ni comparaciones. Las tablas y WAV son privados; solo el receptor alojado tiene acceso de escritura y la administración puede descargar.
 
 ## Estado y actualización necesaria
@@ -51,3 +76,10 @@ node --check app.js
 python scripts/build_dashboard.py
 ```
 Las pruebas simulan HTTP/Storage y el DOM; no sustituyen ejecutar SQL, comprobar RLS y Storage reales ni probar micrófono en móvil/Mac. Antes de distribuir: una sesión real, confirmar cuatro filas complete, cuatro WAV privados y descarga íntegra; probar reintento y petición inválida. No mezclar muestras sintéticas de tests con las de evaluación.
+
+## Descarga automática en este PC Windows
+Preparada la automatización local de Codex «Descargar muestras de voz», los lunes a las 10:00 (Europe/Madrid). No se recuperan ejecuciones perdidas; el modo -Scheduled solo admite iniciar durante el minuto 10:00 del lunes. Activación inicial: abrir Activar-descargas.cmd e introducir una única vez la clave legacy service_role. Se comprueba acceso y se guarda como SecureString cifrado por DPAPI en %LOCALAPPDATA%/VoiceQRCollection/supabase-key.xml, fuera del repositorio y OneDrive; solo se descifra temporalmente para el proceso de descarga del mismo usuario de Windows. No copiar la clave a otro equipo ni publicarla. El usuario autorizó expresamente este almacenamiento administrativo el 16/11/2026.
+
+Destino estable: downloads/recogida/audio y manifest.json. Conserva los archivos existentes y comprueba SHA256; paginación por ID, manifiesto reemplazado al completar. Nuevas inserciones concurrentes que queden antes del cursor se recuperan en una ejecución posterior. Mutex evita ejecuciones locales solapadas. Tres pruebas de descarga en tests/test_download.py verifican incrementalidad, corrupción y más de 500 registros.
+
+La automatización necesita este equipo y el ejecutor local de Codex disponibles; no descarga con el PC apagado. No analiza automáticamente ni elimina datos (incluidas copias retiradas del servidor). Si falta la clave, devuelve PENDIENTE_CONFIGURACION y no intenta acceder. Para desactivarla, pausar «Descargar muestras de voz» en Codex; revocar la clave en Supabase invalida el acceso. Activación completada y sincronización no interactiva validada el 16/11/2026: cuatro tomas verificadas, cero nuevas. Pendiente observar el primer disparo semanal del programador.

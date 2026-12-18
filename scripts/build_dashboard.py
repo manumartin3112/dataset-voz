@@ -11,3 +11,4 @@ output = root / "deployment/collect-voice/index.ts"
 output.parent.mkdir(parents=True, exist_ok=True)
 output.write_text("// GENERADO por scripts/build_dashboard.py. No editar directamente.\n" + validation + "\n" + handler.split("\n", 1)[1], encoding="utf-8")
 print(output)
+(root / "quality.mjs").write_text(validation[validation.index("export function validateWav"):],encoding="utf-8")
