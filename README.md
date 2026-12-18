@@ -1,12 +1,14 @@
 # Recogida pública de voces — GitHub Pages + Supabase
 
-## Protocolo 3 en pruebas locales · 18/12/2026
+## Protocolo 3 con las dos frases originales
 
-La revisión de la rama `mejora/voz-multisesion-0.6.0` sigue sin desplegar. Mantiene el formulario con edad desde 1 año, los nombres descriptivos en Storage y en local, las frases originales por defecto, dos tomas de cada una, consentimiento y conservación de dos años. Se puede elegir una variante común sin pronunciar el nombre. Esto no anonimiza ni la ficha ni el WAV.
+La página pide nombre, primer apellido, edad, sexo, nacionalidad y acento. Inserta el nombre y el apellido en las dos frases. Se graba cada una dos veces. El formulario es público, sin invitaciones ni QR. Se mantienen los nombres descriptivos en Storage y en local, el consentimiento y los dos años de conservación.
 
-El enlace sigue siendo público sin QR ni invitaciones. Se puede guardar un UUID de participante en el navegador para otra sesión u olvidarlo. Un dispositivo compartido o un cambio de navegador impide derivar la identidad con certeza. Cada sesión recibe su propio UUID. Se mide nivel, duración, actividad y saturación tanto en el cliente como en el receptor. La confirmación requiere cuatro posiciones distintas.
+Al primer intento de grabación se fija la fecha local del dispositivo. El servidor la incluye en cada nombre como `AAAA_MM_DD`, seguida de frase, toma y UUID. La fecha de recepción en el servidor se conserva por separado. El navegador no guarda ni reutiliza identificadores entre sesiones. Para mantener la compatibilidad con el receptor V3, cada sesión genera su propio `study_id` y envía `script=original`. El receptor conserva la compatibilidad con las versiones previas. Fechas diferentes distinguen días. Para vincular sesiones por persona hace falta revisar las correspondencias en privado.
 
-### Orden para desplegar
+Se mide nivel, duración, actividad y saturación tanto en el cliente como en el receptor. La confirmación requiere cuatro posiciones distintas.
+
+### Instalación del protocolo 3 en un entorno anterior
 
 1. Ejecutar `python scripts/build_dashboard.py`. Verificar archivos generados, tests de Python y de Node. La validación no publica. `tests/migrations.cjs` prueba las tres migraciones en PostgreSQL en memoria con tablas de Storage simuladas.
 2. En un proyecto que ya tenga la versión pública 2 aplicar **solo** `supabase/migrations/202612160003_sessions.sql`. Ensayar antes de modificar el entorno real.
@@ -18,16 +20,16 @@ El enlace sigue siendo público sin QR ni invitaciones. Se puede guardar un UUID
 La próxima sincronización local utilizará el código de esta carpeta. No se ha modificado la programación. En `downloads/recogida` se conservan el manifiesto y los WAV. Las nuevas descargas de menores o sin edad van a `review/audio/`. Los WAV preexistentes no se mueven. En Storage se distinguen mediante metadatos y edad dentro del mismo bucket privado. El banco vuelve a comprobar la edad.
 
 - `python scripts/session_bank.py downloads/recogida` revisa la copia sin red. Genera `bank.json` con sesiones aptas, motivos de revisión y número de WAV fuera del manifiesto. Excluye menores, datos incompletos, hashes duplicados, consentimiento ausente, retiradas y plazo vencido.
-- Para relacionar sesiones crear dentro de esa carpeta privada un archivo `identities.json` de la forma `{"UUID-de-sesion":"P001","otro-UUID":"P001"}`. Asignar un código único por persona tras confirmar la identidad. El UUID del navegador solo orienta la revisión. Los casos sin confirmar solo se comparan dentro de su sesión.
+- Para relacionar sesiones crear dentro de esa carpeta privada un archivo `identities.json` de la forma `{"UUID-de-sesion":"P001","otro-UUID":"P001"}`. Asignar un código único por persona tras confirmar la identidad. Los nombres iguales no bastan para confirmar una identidad. Los casos sin confirmar solo se comparan dentro de su sesión.
 - Guardar en `withdrawn.json` una lista JSON de UUID de sesiones retiradas, incluidas todas las relacionadas. El descargador omite esas sesiones y la evaluación las excluye incluso sin sincronizar. `expired.json` enumera tomas fuera de plazo en la última descarga. Ninguna exclusión borra por sí sola el contenido existente.
 - Revisar `scripts/audit_sessions.sql` en el editor privado para localizar sesiones parciales, reservas pendientes, registros vencidos y objetos sin ficha. El reintento de la misma toma verifica el SHA del objeto.
 - En retiradas o caducidad, verificar los objetos por sesión, eliminarlos mediante Storage y después retirar sus registros. Revisar Windows, OneDrive, Mac, manifiestos, historiales, QR, informes, carpetas de revisión, papelera y respaldos. Confirmar la ausencia tras sincronizar. La carpeta de trabajo está bajo OneDrive. Revisar los accesos y la sincronización. No publicar WAV, datos privados, secretos ni ficheros de correspondencia.
 
-## Referencia anterior
+## Referencia histórica de la versión 2
 
 Cualquier persona con el enlace puede rellenar sus datos y enviar cuatro grabaciones. No se piden invitaciones ni códigos, no se generan QR ni comparaciones. Las tablas y WAV son privados; solo el receptor alojado tiene acceso de escritura y la administración puede descargar.
 
-## Estado y actualización necesaria
+### Despliegue histórico de V2
 El usuario ha aplicado la migración pública y desplegado el receptor actualizado. Se ha comprobado que las peticiones sin invitación llegan a la validación de audio. Para reproducir el despliegue en otro entorno, aplicar estos dos pasos antes de publicar el frontend:
 
 1. SQL Editor: ejecutar `supabase/migrations/202611160002_public_collection.sql`, después de la migración inicial ya ejecutada. Conserva las tablas y muestras previas. No volver a ejecutar la inicial.
@@ -37,7 +39,7 @@ El archivo único se genera con `python scripts/build_dashboard.py`. No editarlo
 
 Después, subir la rama mejora/recogida-voces inicia el workflow de Pages. El workflow publica solamente index.html, app.js, config.js, recorder.js y .nojekyll. URL: https://manumartin3112.github.io/dataset-voz/. No es necesario fusionar main.
 
-## Protocolo público 2
+### Protocolo público 2
 Recupera nombre, primer apellido, edad, sexo, nacionalidad y acento del formulario original; no solicita dispositivo ni condiciones (retirados a petición del usuario; metadatos internos indican No recogido/No recogidas). Conserva sus instrucciones y estas frases, cada una dos veces:
 
 - Buenos días soy [Nombre y Primer apellido] y esto es una prueba de reconocimiento de voz.

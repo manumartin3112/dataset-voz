@@ -55,9 +55,9 @@ def main():
                     page.fill("#f_"+name,val)
                 page.select_option("#f_sexo",index=1)
                 page.select_option("#f_nac","Otra")
-                page.select_option("#studyLink","new")
-                page.select_option("#scriptType","neutral")
-                expect(page.locator("#ph1")).to_have_text("participante del estudio")
+                assert page.locator("#studyLink,#scriptType,#forgetLink").count()==0
+                for phrase in ("#ph1","#ph2"):
+                    expect(page.locator(phrase)).to_have_text("Ficticia Prueba")
                 assert page.locator("body").evaluate("(e)=>e.scrollWidth<=innerWidth")
                 for i in range(4):
                     key=f"{i//2}_{i%2}"
@@ -77,11 +77,14 @@ def main():
                 page.click("#btn_submit")
                 expect(page.locator("#msg")).to_contain_text("enviadas correctamente")
                 assert len(digests)==4
-                assert len(received)==4 and all(r["age"]==17 and r["script"]=="neutral" for r in received)
+                assert len(received)==4 and all(r["age"]==17 and r["script"]=="original" for r in received)
                 assert len({r["id"] for r in received})==4
                 assert len({r["session"] for r in received})==1
-                assert page.evaluate("previousStudy()")==received[0]["study_id"]
-                print("OK · 360 px, micrófono virtual, cuatro WAV, confirmación y vínculo")
+                assert len({r["study_id"] for r in received})==1
+                assert len({r["session_date"] for r in received})==1
+                assert all(r["first_name"]=="Ficticia" and r["last_name"]=="Prueba" for r in received)
+                assert page.evaluate("localStorage.length")==0
+                print("OK · 360 px, nombre en ambas frases, cuatro WAV y confirmación sin vínculo persistente")
             finally:
                 browser.close()
                 server.shutdown()

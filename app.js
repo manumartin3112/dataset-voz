@@ -54,7 +54,7 @@ function updateAcentos() {
 function updatePhrases() {
   const n = document.getElementById('f_nombre').value.trim();
   const a = document.getElementById('f_apellido').value.trim();
-  const label = document.getElementById('scriptType').value==='neutral'?'participante del estudio':(n||a) ? [n,a].filter(Boolean).join(' ') : '(Nombre y Primer apellido)';
+  const label = [n,a].filter(Boolean).join(' ') || '(Nombre y Primer apellido)';
   document.getElementById('ph1').textContent = label;
   document.getElementById('ph2').textContent = label;
 }
@@ -65,31 +65,22 @@ const recordings = [[null,null],[null,null]];
 let active = null, busy = false, sending = false, common = null, playback = null;
 const fields = ['f_nombre','f_apellido','f_edad','f_sexo','f_nac','f_acento'];
 function setMsg(text,type='') { $('msg').textContent=text; $('msg').className='msg '+type; }
-const linkKey='voice-study-v3';
-function previousStudy(){
- try{
-  const link=JSON.parse(localStorage.getItem(linkKey));
-  if(link?.until>Date.now())return link.id;
-  localStorage.removeItem(linkKey);
- }catch{}
+// La fecha local de inicio permanece fija en las cuatro tomas y en sus reintentos.
+function sessionDate(now = new Date()) {
+  const pad = n => String(n).padStart(2, '0');
+  return [now.getFullYear(), pad(now.getMonth()+1), pad(now.getDate())].join('-');
 }
-$('forgetLink').onclick=()=>{
- try{localStorage.removeItem(linkKey);$('studyLink').value='once';setMsg('Identificador olvidado en este navegador.');}
- catch{setMsg('El navegador no permite acceso al almacenamiento.','error');}
-};
 function metadata() {
   const values=Object.fromEntries(fields.map(id=>[id,$(id).value.trim()]));
   if(fields.slice(0,6).some(id=>!values[id])) throw Error('Rellena los datos del participante antes de grabar.');
   const age=Number(values.f_edad);
   if(!Number.isInteger(age)||age<1||age>120) throw Error('Indica una edad válida entre 1 y 120.');
-  const study_id=$('studyLink').value==='continue'?previousStudy():crypto.randomUUID();
-  if(!study_id)throw Error('No hay una participación anterior guardada. Elige otra opción.');
-  return {study_id,script:$('scriptType').value,session:crypto.randomUUID(),first_name:values.f_nombre,last_name:values.f_apellido,age,
+  // El receptor V3 requiere study_id. Se crea uno nuevo en cada sesión.
+  return {study_id:crypto.randomUUID(),script:'original',session:crypto.randomUUID(),first_name:values.f_nombre,last_name:values.f_apellido,age,
     sex:values.f_sexo,nationality:values.f_nac,accent:values.f_acento,device:'No recogido',
-    conditions:'No recogidas',session_date:new Date().toLocaleDateString('sv-SE')};
+    conditions:'No recogidas',session_date:sessionDate()};
 }
 function refresh() {
- for(const id of ['studyLink','scriptType','forgetLink'])$(id).disabled=Boolean(common);
  let count=0;
  for(let p=0;p<2;p++)for(let t=0;t<2;t++){
   const take=recordings[p][t],current=active?.p===p&&active?.t===t;
@@ -118,7 +109,7 @@ async function toggleRec(p,t) {
  if(active){if(active.p===p&&active.t===t)await stopRec();return;}
  let stream,ctx;busy=true;refresh();
  try {
-  if(!common)common=metadata();
+  if(!common){common=metadata();updatePhrases();}
   fields.forEach(id=>$(id).disabled=true);
   if(playback){playback.pause();playback=null;}
   stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
@@ -174,11 +165,6 @@ async function submitAll(){
    }finally{clearTimeout(timeout);}
   }
   if(!confirmed)throw Error('Falta la confirmación de la sesión');
-  if($('studyLink').value==='new'){
-   const until=new Date();until.setFullYear(until.getFullYear()+2);
-   try{localStorage.setItem(linkKey,JSON.stringify({id:common.study_id,until:until.getTime()}));}
-   catch{setMsg('Grabaciones enviadas. No se pudo guardar el enlace entre días. Sesión '+common.session,'success');return;}
-  }
   $('btn_submit').textContent='Enviado';setMsg('Grabaciones enviadas correctamente. Muchas gracias por tu participación. Referencia de sesión: '+common.session,'success');
  }catch(e){setMsg('Envío incompleto · '+e.message+'. Reintenta sin cerrar esta página. Las tomas confirmadas se conservan. Sesión '+common.session+'','error');$('btn_submit').textContent='Reintentar envío';}
  finally{sending=false;$('consent').disabled=false;refresh();}

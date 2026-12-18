@@ -27,3 +27,10 @@ test('rechaza silencio, señal constante y saturación',()=>{
  const b=wav();const x=new Int16Array(b,44);for(let i=0;i<2000;i++)x[i]=32767;
  assert.throws(()=>validateWav(b),/saturada/);
 });
+
+test('el WAV incorpora automáticamente la fecha y distingue tomas del mismo día',()=>{
+ const first=recordingFilename(meta);
+ assert.ok(first.startsWith('Maria_Garcia_34_M_Espanola_Madrileno_2026_11_15_frase1_toma1_'));
+ assert.notEqual(first,recordingFilename({...meta,id:meta.session}));
+ assert.ok(recordingFilename({...meta,session_date:'2026-12-18'}).includes('_2026_12_18_'));
+});
