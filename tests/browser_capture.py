@@ -1,4 +1,5 @@
 """Recorrido local de Pages con Chromium, audio sintético y receptor simulado."""
+from hashlib import sha256
 import json
 import math
 import os
@@ -24,6 +25,7 @@ def main():
             out.writeframes(b"".join(struct.pack("<h",int(9000*math.sin(i*.17)*
                 (0.53+0.46*math.sin(i*.0019)))) for i in range(16000*32)))
         received=[]
+        digests=set()
         class Handler(SimpleHTTPRequestHandler):
             def __init__(self,*args,**kwargs):
                 super().__init__(*args,directory=str(root),**kwargs)
@@ -34,6 +36,7 @@ def main():
                 meta, audio=msg.get_payload()
                 item=json.loads(meta.get_payload(decode=True))
                 assert audio.get_payload(decode=True).startswith(b"RIFF")
+                digests.add(sha256(audio.get_payload(decode=True)).digest())
                 received.append(item)
                 self.send_response(201)
                 self.send_header("Content-Type","application/json")
@@ -61,12 +64,19 @@ def main():
                     button=page.locator("#recbtn_"+key)
                     button.click()
                     expect(button).to_contain_text("Detener")
-                    page.wait_for_timeout(3800)
+                    # Chromium puede reiniciar el WAV en cada apertura del micrófono.
+                    # Esperar audio real y variar la duración para que cada toma sea distinta.
+                    page.wait_for_function(
+                        "seconds => active && active.chunks.reduce((n, c) => n + c.length, 0)"
+                        " >= seconds * active.ctx.sampleRate",
+                        arg=3.6 + i * 0.7, timeout=16000)
                     button.click()
-                    expect(page.locator("#st_"+key)).to_have_text("Grabado")
+                    page.wait_for_function("() => !busy && !active")
+                    expect(page.locator("#st_"+key), page.locator("#msg").inner_text()).to_have_text("Grabado")
                 page.check("#consent")
                 page.click("#btn_submit")
                 expect(page.locator("#msg")).to_contain_text("enviadas correctamente")
+                assert len(digests)==4
                 assert len(received)==4 and all(r["age"]==17 and r["script"]=="neutral" for r in received)
                 assert len({r["id"] for r in received})==4
                 assert len({r["session"] for r in received})==1
